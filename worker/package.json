@@ -1,0 +1,15 @@
+{
+  "name": "grix-ai-video-generator-worker",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "check": "node --check src/index.js",
+    "test": "node test-smoke.mjs"
+  },
+  "devDependencies": {
+    "cf": "1.0.0"
+  }
+}
