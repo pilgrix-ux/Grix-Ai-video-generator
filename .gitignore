@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.dev.vars
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+.cloudflare/
+.wrangler/
+__pycache__/
+*.pyc
+.DS_Store
