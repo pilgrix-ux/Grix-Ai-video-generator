@@ -1,104 +1,60 @@
 # Grix AI Video Generator
 
-A simple, mobile-first text-to-video generator. This is **not** a video editor.
-
-## What it contains
-
-- `frontend/`: React + Vite interface with only two user pages: **Generate Video** and **My Generations**.
-- `worker/`: Cloudflare Worker API, D1 schema migration, R2 MP4 storage integration, private access-key protection, and smoke tests.
-- `gpu-space/`: Hugging Face Gradio Space adapter for the open-weight `Wan-AI/Wan2.1-T2V-1.3B` model.
+A mobile-first AI text-to-video generator with two user pages: **Generate Video** and **My Generations**. It is not a video editor.
 
 ## Product flow
 
-1. User enters a prompt and chooses a short duration and aspect ratio.
-2. Worker creates a generation record in D1 and submits the job to the GPU Space.
-3. The Worker polls Gradio's event stream and streams the returned MP4 into R2.
-4. My Generations shows the actual job status and provides preview, download, retry, and delete actions.
+1. A user writes a prompt and selects a short duration and aspect ratio.
+2. The Cloudflare Worker creates a generation job in D1.
+3. The Worker submits the job to the Hugging Face Gradio Space.
+4. A completed MP4 is stored in R2 and can be previewed or downloaded from My Generations.
 
-No fake completed videos are created.
+The project uses an open-weight Wan video model. The model weights are free to use under their published licence, but real inference still needs GPU time. Free ZeroGPU capacity is limited and queued; this is not unlimited free compute. There is deliberately no hidden paid-provider fallback.
 
-## Free GPU limitations
+## Cloudflare resources provisioned
 
-The model is open-weight, but video inference still requires a real GPU. Hugging Face ZeroGPU has limited shared free quotas and queue availability. Free quota is not unlimited compute; generation speed and success must be validated on the actual Space hardware. The project intentionally has no paid-provider fallback.
+- D1 database: `grix-ai-video-generations`
+- D1 database ID: `dc9d6ea1-5e15-4dd7-9f09-bd1adde18def`
+- R2 bucket: `grix-ai-video-files`
+- Worker name: `grix-ai-video-generator-api`
+- Account workers.dev subdomain: `grix-code`
 
-## Cloudflare resources
+The Worker name and its D1/R2 bindings are deployed in the connected Cloudflare account. The currently deployed Worker version is a **health-check bootstrap only**. It is not yet the full generation API and does not create videos. The complete application source is available in the V0.2 ZIP attached in the project chat.
 
-The following project-specific resources have been provisioned in the connected Cloudflare account:
+## GPU Space setup still required
 
-- D1: `grix-ai-video-generations`
-- R2: `grix-ai-video-files`
+1. Create a Hugging Face Gradio Space from the files in `gpu-space/`.
+2. Select ZeroGPU hardware, if available to the Hugging Face account.
+3. Wait for dependencies and the model weights to finish installing.
+4. Configure the deployed Worker variable `HF_SPACE_URL` with the Space's HTTPS `.hf.space` URL.
+5. Configure `APP_ACCESS_TOKEN` as a Worker secret. Configure `HF_TOKEN` as a Worker secret if the Space is private.
 
-The Worker itself still needs deployment and the GPU Space URL still needs to be configured before `/api/health` reports generation readiness.
+Do not put access tokens in Git. A shared Hugging Face token consumes the token owner's limited GPU quota, so do not expose one to public users.
 
-## Deploy the GPU Space
+## Source layout
 
-1. Create a Gradio Space on Hugging Face with ZeroGPU hardware if available to the account.
-2. Upload the contents of `gpu-space/`.
-3. Wait for the Space to install dependencies and download the model.
-4. Copy the Space URL (for example `https://<space-name>.hf.space`).
+- `gpu-space/`: Wan2.1 text-to-video Gradio inference Space.
+- `worker/`: Cloudflare Worker configuration, D1 migration and bootstrap currently deployed.
+- The V0.2 application package also includes the mobile web UI, generation API, history, retry, download and mocked smoke tests.
 
-This implementation has not yet been validated against a real GPU allocation.
-
-## Deploy the Worker
+## Local checks
 
 From `worker/`:
 
 ```bash
-npm install
-npx cf auth login
-npx cf deploy
-```
-
-Configure these Worker variables:
-
-- `HF_SPACE_URL`: the Space URL from the previous section.
-- `APP_ORIGIN`: only required when hosting the frontend on a separate origin. Same-origin Worker-hosted UI does not need it.
-
-Set `APP_ACCESS_TOKEN` as a secret. Keep it private. For a private Hugging Face Space, also configure `HF_TOKEN` as a Worker secret.
-
-The D1 UUID configured in `cloudflare.config.ts` is `dc9d6ea1-5e15-4dd7-9f09-bd1adde18def`; the R2 bucket is `grix-ai-video-files`.
-
-## Run the frontend separately (optional)
-
-From `frontend/`:
-
-```bash
-npm install
-cp .env.example .env
-npm run dev
-```
-
-Set `VITE_API_BASE_URL` to the deployed Worker URL and set the Worker `APP_ORIGIN` to the exact frontend origin.
-
-## API routes
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/health` | API and provider readiness |
-| GET | `/api/generations` | List recent generations |
-| POST | `/api/generations` | Submit a text-to-video job |
-| GET | `/api/generations/:id` | Refresh/read job status |
-| POST | `/api/generations/:id/retry` | Retry a failed job |
-| GET | `/api/generations/:id/video` | Stream an MP4 from R2 |
-| DELETE | `/api/generations/:id` | Delete a job and its MP4 |
-
-## Test the Worker
-
-```bash
-cd worker
-npm test
 npm run check
+npm test
 ```
 
-The smoke test covers validation, origin controls, authorization, provider submission, Gradio SSE completion, R2 storage, listing, download, retry, and deletion with mocked services. It does **not** prove that a real video was generated by the remote model.
+The smoke tests use a mocked provider. They verify backend request, job and storage workflows; they do **not** prove that a real GPU generated an MP4.
 
-## Current status
+## Current delivery status
 
-- [x] Source code and mobile UI.
-- [x] Worker smoke tests pass.
-- [x] Cloudflare D1 database and R2 bucket provisioned.
-- [ ] Worker deployed and live health check verified.
-- [ ] Hugging Face Space created, running, and connected.
+- [x] Mobile-first two-page application source created.
+- [x] D1 schema created and applied.
+- [x] R2 bucket created.
+- [x] Worker bootstrap deployed with D1/R2 bindings.
+- [x] Worker source smoke tests pass in the V0.2 package.
+- [ ] Full generation API deployed and live health endpoint independently verified.
+- [ ] Hugging Face ZeroGPU Space created and connected.
 - [ ] First real MP4 generation verified.
-
-The source archive is stored in this repository as `grix-ai-video-generator-v0.2.zip`.
