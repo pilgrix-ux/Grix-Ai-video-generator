@@ -1,0 +1,3 @@
+HF_SPACE_URL=
+APP_ORIGIN=
+# Keep APP_ACCESS_TOKEN and HF_TOKEN in your local .dev.vars or Worker secrets.
